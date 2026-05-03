@@ -1,0 +1,91 @@
+#include <WiFi.h>
+#include <ESPAsyncWebServer.h>
+#include <Adafruit_Sensor.h>
+#include <DHT.h>
+
+// Datele tale Wi-Fi
+const char* ssid = "NUMELE_RETELEI_TALE";
+const char* password = "PAROLA_RETELEI_TALE";
+
+#define DHTPIN 4     // Pinul digital la care e conectat senzorul
+#define DHTTYPE DHT11 // Schimbă în DHT22 dacă folosești acest model
+
+DHT dht(DHTPIN, DHTTYPE);
+AsyncWebServer server(80);
+
+// Funcție pentru a citi datele și a le introduce în HTML
+String processor(const String& var){
+  if(var == "TEMPERATURE"){
+    return String(dht.readTemperature());
+  }
+  else if(var == "HUMIDITY"){
+    return String(dht.readHumidity());
+  }
+  return String();
+}
+
+// Structura paginii Web (HTML & CSS)
+const char index_html[] PROGMEM = R"rawliteral(
+<!DOCTYPE HTML><html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.7.2/css/all.css">
+  <style>
+    html { font-family: Arial; display: inline-block; margin: 0px auto; text-align: center; }
+    h2 { font-size: 3.0rem; color: #333; }
+    p { font-size: 2.5rem; }
+    .units { font-size: 1.2rem; }
+    .dht-labels{ font-size: 1.5rem; vertical-align:middle; padding-bottom: 15px; }
+  </style>
+</head>
+<body>
+  <h2>Server Meteo ESP32</h2>
+  <p>
+    <i class="fas fa-thermometer-half" style="color:#059e8a;"></i> 
+    <span class="dht-labels">Temperatura:</span> 
+    <span>%TEMPERATURE%</span>
+    <sup class="units">&deg;C</sup>
+  </p>
+  <p>
+    <i class="fas fa-tint" style="color:#00add8;"></i> 
+    <span class="dht-labels">Umiditate:</span>
+    <span>%HUMIDITY%</span>
+    <sup class="units">%</sup>
+  </p>
+  <script>
+    // Auto-refresh la fiecare 10 secunde
+    setInterval(function ( ) {
+      window.location.reload();
+    }, 10000);
+  </script>
+</body>
+</html>)rawliteral";
+
+void setup(){
+  Serial.begin(115200);
+  dht.begin();
+
+  // Conectare la Wi-Fi
+  WiFi.begin(ssid, password);
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(1000);
+    Serial.println("Conectare la WiFi...");
+  }
+
+  // Afișează IP-ul în Serial Monitor
+  Serial.println("");
+  Serial.println("Conectat!");
+  Serial.print("Adresa IP: ");
+  Serial.println(WiFi.localIP());
+
+  // Definire rute Server
+  server.on("/", HTTP_GET, [](AsyncWebServerRequest *request){
+    request->send_P(200, "text/html", index_html, processor);
+  });
+
+  server.begin();
+}
+
+void loop(){
+  // Serverul Async nu are nevoie de cod în loop
+}
